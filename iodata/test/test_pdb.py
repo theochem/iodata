@@ -244,3 +244,26 @@ def test_indomethacin_dimer():
     assert mol.atnums[14] == 17
     assert mol.atnums[15] == 6
     assert mol.atnums[55] == 17
+
+
+def test_load_uppercase_element_symbols(tmp_path):
+    pdb_file = tmp_path / "metals.pdb"
+    pdb_file.write_text(
+        "HETATM    1 CL   CL  A   1       0.000   0.000   0.000  1.00  0.00          CL  \n"
+        "HETATM    2 FE   HEM A   2       1.000   0.000   0.000  1.00  0.00          FE  \n"
+        "HETATM    3 ZN   ZN  A   3       2.000   0.000   0.000  1.00  0.00          ZN  \n"
+        "HETATM    4 NA   NA  A   4       3.000   0.000   0.000  1.00  0.00          NA  \n"
+        "END\n"
+    )
+    mol = load_one(pdb_file)
+    assert_equal(mol.atnums, [17, 26, 30, 11])
+
+
+def test_load_unknown_element_symbol(tmp_path):
+    pdb_file = tmp_path / "unknown.pdb"
+    pdb_file.write_text(
+        "HETATM    1  X1  UNK A   1       0.000   0.000   0.000  1.00  0.00          XX  \nEND\n"
+    )
+    with pytest.warns(LoadWarning, match="Failed to determine the atomic number. atname='X1'"):
+        mol = load_one(pdb_file)
+    assert_equal(mol.atnums, [0])
