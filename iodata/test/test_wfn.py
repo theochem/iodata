@@ -27,6 +27,7 @@ import pytest
 from numpy.testing import assert_allclose, assert_equal
 
 from ..api import dump_one, load_one
+from ..convert import HORTON2_CONVENTIONS, convert_to_cartesian
 from ..formats.wfn import load_wfn_low
 from ..overlap import compute_overlap
 from ..utils import DumpWarning, LineIterator, PrepareDumpError, PrepareDumpWarning
@@ -441,3 +442,28 @@ def test_dump_multiline_title(tmpdir):
     with as_file(files("iodata.test.data").joinpath("h2o_sto3g.wfn")) as fn:
         mol = load_one(fn)
     check_dump_multiline_title(mol, tmpdir, "wfn")
+
+
+@pytest.mark.parametrize(
+    ("path", "cartesian_conventions"),
+    [
+        # FCHK and WFN order the Cartesian f and g functions differently.
+        ("he_spdfgh_orbital.fchk", None),
+        ("he_spdfgh_virtual.fchk", None),
+        # HORTON2 and WFN order the Cartesian d functions differently.
+        ("water_ccpvdz_pure_hf_g03.fchk", HORTON2_CONVENTIONS),
+    ],
+)
+def test_dump_one_other_cartesian_conventions(path, cartesian_conventions, tmpdir):
+    with as_file(files("iodata.test.data").joinpath(path)) as fn:
+        mol1 = load_one(fn)
+    if cartesian_conventions is not None:
+        obasis, tf = convert_to_cartesian(mol1.obasis, cartesian_conventions)
+        mo = attrs.evolve(mol1.mo, coeffs=tf @ mol1.mo.coeffs)
+        mol1 = attrs.evolve(mol1, obasis=obasis, mo=mo)
+    fn_tmp = os.path.join(tmpdir, "foo.wfn")
+    dump_one(mol1, fn_tmp)
+    mol2 = load_one(fn_tmp)
+    olp = compute_overlap(mol2.obasis, mol2.atcoords)
+    check_orthonormal(mol2.mo.coeffs, olp)
+    assert_allclose(compute_mulliken_charges(mol2), compute_mulliken_charges(mol1), atol=1e-6)
