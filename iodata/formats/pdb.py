@@ -37,7 +37,7 @@ from ..docstrings import (
 )
 from ..iodata import IOData
 from ..periodic import bond2num, num2sym, sym2num
-from ..utils import LineIterator, LoadError, LoadWarning, angstrom
+from ..utils import LineIterator, LoadError, LoadWarning, PrepareDumpError, angstrom
 
 __all__ = ()
 
@@ -272,6 +272,40 @@ def _dump_multiline_str(f: TextIO, key: str, value: str):
     for iline, line in enumerate(value.split("\n")):
         print(prefix + line, file=f)
         prefix = key + str(iline + 2).rjust(10 - len(key)) + " "
+
+
+def prepare_dump(data: IOData, allow_changes: bool, filename: str) -> IOData:
+    """Check the compatibility of the IOData object with the PDB format.
+
+    Parameters
+    ----------
+    data
+        The IOData instance to be checked.
+    allow_changes
+        Whether conversion of the IOData object to a compatible form is allowed or not.
+    filename
+        The file to be written to, only used for error messages.
+
+    Returns
+    -------
+    data
+        The given ``IOData`` object.
+
+    Raises
+    ------
+    PrepareDumpError
+        If a coordinate does not fit in the fields of eight characters
+        (from -999.999 Å to 9999.999 Å).
+    """
+    if data.natom > 0:
+        # Round as in the dumper, so values just outside the range are also caught.
+        atcoords = np.round(data.atcoords / angstrom, 3)
+        if atcoords.min() <= -1e3 or atcoords.max() >= 1e4:
+            raise PrepareDumpError(
+                "The PDB format only supports coordinates from -999.999 Å to 9999.999 Å.",
+                filename,
+            )
+    return data
 
 
 @document_dump_one("PDB", ["atcoords", "atnums", "extra"], ["atffparams", "title", "bonds"])
