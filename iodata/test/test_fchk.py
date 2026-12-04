@@ -606,6 +606,17 @@ def test_load_nbasis_indep(tmpdir):
     assert mol2.mo.coeffs.shape == (38, 37)
 
 
+@pytest.mark.parametrize("path", ["h2o_sto3g.fchk", "peroxide_opt.fchk", "hf_sto3g.fchk"])
+def test_dump_energy_all_digits(tmpdir, path):
+    # Gaussian writes real scalars with 16 significant digits, so they should survive a round trip.
+    with as_file(files("iodata.test.data").joinpath(path)) as fn:
+        mol1 = load_one(str(fn))
+    fn_tmp = os.path.join(tmpdir, "foo.fchk")
+    dump_one(mol1, fn_tmp)
+    mol2 = load_one(fn_tmp)
+    assert mol2.energy == mol1.energy
+
+
 def check_load_dump_consistency(tmpdir: str, fn: str, match: str | None = None):
     """Check if dumping and loading an FCHK file results in the same data.
 
