@@ -177,6 +177,22 @@ def test_generalized_orbitals():
         dump_one(data, "generalized.mkl")
 
 
+def test_load_dump_without_charges(tmpdir):
+    # Without a $CHARGES section, atcharges must be an empty dict, so the data can be dumped again.
+    mol1 = load_one_warning("h2_sto3g.mkl", match="ORCA")
+    mol1.atcharges = {}
+    fn_tmp1 = os.path.join(tmpdir, "foo1.mkl")
+    dump_one(mol1, fn_tmp1)
+    mol2 = load_one(fn_tmp1)
+    assert mol2.atcharges == {}
+    fn_tmp2 = os.path.join(tmpdir, "foo2.mkl")
+    dump_one(mol2, fn_tmp2)
+    mol3 = load_one(fn_tmp2)
+    assert mol3.atcharges == {}
+    compare_mols(mol2, mol3)
+    dump_one(mol2, os.path.join(tmpdir, "foo.mol2"))
+
+
 def test_load_wrong_spin_mult():
     with (
         as_file(files("iodata.test.data").joinpath("water_wrong_spinmult.mkl")) as fn_molekel,
