@@ -913,3 +913,17 @@ def test_dump_multiline_title(tmpdir):
     with as_file(files("iodata.test.data").joinpath("h2o_sto3g.fchk")) as fn:
         mol = load_one(fn)
     check_dump_multiline_title(mol, tmpdir, "fchk")
+
+
+def test_dump_scf_ao_densities(tmpdir):
+    # The MWFN loader names the SCF density matrices scf_ao and scf_spin_ao.
+    with as_file(files("iodata.test.data").joinpath("ch3_hf_sto3g_fchk_multiwfn3.7.mwfn")) as fn:
+        mol1 = load_one(str(fn))
+    assert sorted(mol1.one_rdms) == ["scf_ao", "scf_spin_ao"]
+    fn_tmp = os.path.join(tmpdir, "foo.fchk")
+    dump_one(mol1, fn_tmp)
+    mol2 = load_one(fn_tmp)
+    dm_alpha = (mol2.mo.coeffsa * mol2.mo.occsa) @ mol2.mo.coeffsa.T
+    dm_beta = (mol2.mo.coeffsb * mol2.mo.occsb) @ mol2.mo.coeffsb.T
+    assert_allclose(mol2.one_rdms["scf"], dm_alpha + dm_beta, atol=1e-7)
+    assert_allclose(mol2.one_rdms["scf_spin"], dm_alpha - dm_beta, atol=1e-7)

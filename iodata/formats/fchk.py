@@ -960,10 +960,10 @@ def dump_one(f: TextIO, data: IOData):
         # get lower triangular elements of RDM
         mat = arr[np.tril_indices(arr.shape[0])]
 
-        # identify type of RDMs
-        if key == "scf":
+        # identify type of RDMs (for SCF, the suffix _ao is optional, see IOData.one_rdms)
+        if key in ["scf", "scf_ao"]:
             title = "Total SCF Density"
-        elif key == "scf_spin":
+        elif key in ["scf_spin", "scf_spin_ao"]:
             title = "Spin SCF Density"
         elif key == "post_scf_ao":
             title = f"Total {level} Density"
