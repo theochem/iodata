@@ -26,7 +26,8 @@ import pytest
 from numpy.testing import assert_allclose, assert_equal
 
 from ..api import dump_many, dump_one, load_many, load_one
-from ..utils import LoadWarning, angstrom
+from ..iodata import IOData
+from ..utils import LoadWarning, PrepareDumpError, angstrom
 
 
 @pytest.mark.parametrize("case", ["single", "single_model"])
@@ -244,3 +245,23 @@ def test_indomethacin_dimer():
     assert mol.atnums[14] == 17
     assert mol.atnums[15] == 6
     assert mol.atnums[55] == 17
+
+
+@pytest.mark.parametrize("coord", [10000.0, 9999.9996, 12345.0, -1000.0, -999.9996, -1234.0])
+def test_dump_coordinate_too_large(coord, tmpdir):
+    # The coordinates have fields of eight characters with three decimals.
+    atcoords = np.array([[0.0, 0.0, 0.0], [0.0, coord * angstrom, 0.0]])
+    mol = IOData(atnums=np.array([6, 6]), atcoords=atcoords)
+    with pytest.raises(PrepareDumpError, match="coordinates"):
+        dump_one(mol, os.path.join(tmpdir, "far.pdb"))
+    with pytest.raises(PrepareDumpError, match="coordinates"):
+        dump_many([mol], os.path.join(tmpdir, "far_many.pdb"))
+
+
+def test_dump_coordinate_largest(tmpdir):
+    atcoords = np.array([[0.0, 0.0, 0.0], [-999.999 * angstrom, 9999.999 * angstrom, 0.0]])
+    mol0 = IOData(atnums=np.array([6, 6]), atcoords=atcoords)
+    fn_pdb = os.path.join(tmpdir, "largest.pdb")
+    dump_one(mol0, fn_pdb)
+    mol1 = load_one(fn_pdb)
+    assert_allclose(mol1.atcoords, atcoords, atol=1e-6)
