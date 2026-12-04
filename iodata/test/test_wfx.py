@@ -74,6 +74,34 @@ def test_load_dump_consistency_water(tmpdir):
 
 
 @pytest.mark.parametrize(
+    ("path", "model"),
+    [
+        ("water_sto3g_hf.wfx", "Restricted HF"),
+        ("lih_cation_cisd.wfx", "Unrestricted CI"),
+        ("h2_ub3lyp_ccpvtz.wfx", None),
+    ],
+)
+def test_load_dump_model(path, model, tmpdir):
+    with as_file(files("iodata.test.data").joinpath(path)) as file_name:
+        mol1 = load_one(str(file_name))
+    assert mol1.extra["model_name"] == model
+    fn_tmp = os.path.join(tmpdir, "foo.wfx")
+    dump_one(mol1, fn_tmp)
+    mol2 = load_one(fn_tmp)
+    assert mol2.extra["model_name"] == model
+
+
+def test_dump_model_from_lot(tmpdir):
+    with as_file(files("iodata.test.data").joinpath("water_sto3g_hf.wfx")) as file_name:
+        mol1 = load_one(str(file_name))
+    mol1.lot = "rhf"
+    fn_tmp = os.path.join(tmpdir, "foo.wfx")
+    dump_one(mol1, fn_tmp)
+    mol2 = load_one(fn_tmp)
+    assert mol2.extra["model_name"] == "rhf"
+
+
+@pytest.mark.parametrize(
     "title",
     [
         # A comment line outside a section starts with "#", but a title may start with it too.

@@ -497,8 +497,10 @@ def dump_one(f: TextIO, data: IOData):
     # write electronic spin multiplicity and model (both optional)
     if data.spinpol is not None:
         _write_xml_single(tag=lbs["spin_multi"], info=int(data.spinpol + 1), file=f)
-    if data.lot is not None:
-        _write_xml_single(tag=lbs["model_name"], info=data.lot, file=f)
+    # load_one keeps the <Model> section in extra, so use it when lot is not set
+    model_name = data.extra.get("model_name") if data.lot is None else data.lot
+    if model_name is not None:
+        _write_xml_single(tag=lbs["model_name"], info=model_name, file=f)
 
     # write primitive centers
     prim_centers = [shell.icenter + 1 for shell in obasis.shells for _ in range(shell.nbasis)]
