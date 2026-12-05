@@ -481,8 +481,7 @@ def test_load_mwfn_matrices_full_storage(tmpdir):
     def to_full(match):
         values = triangle_to_dense(np.array(match.group(2).split(), float)).ravel()
         body = "\n".join(
-            " ".join(f"{val: .8E}" for val in values[i : i + 5])
-            for i in range(0, len(values), 5)
+            " ".join(f"{val: .8E}" for val in values[i : i + 5]) for i in range(0, len(values), 5)
         )
         return f"{match.group(1)}0\n{body}"
 
