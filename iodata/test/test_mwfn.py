@@ -454,3 +454,21 @@ def test_load_mwfn_matrices_multiconfiguration(tmpdir):
     )
     assert "scf_ao" not in mol_post.one_rdms
     assert_allclose(mol_post.one_rdms["post_scf_ao"], mol.one_rdms["scf_ao"], atol=1e-12)
+
+
+def test_load_mwfn_pruned_basis(tmpdir):
+    mol_full = load_helper("he_spdfgh_virtual_fchk_multiwfn3.7.mwfn")
+
+    def prune_last_mo(text):
+        text = re.sub(r"(Nindbasis=\s*)56\b", r"\g<1>55", text)
+        text = re.sub(r"^Index=\s*56\b.*?\$Coeff\n[\d\s.E+-]+", "", text, flags=re.M | re.S)
+        assert len(re.findall(r"^Index=", text, flags=re.M)) == 55
+        return text
+
+    mol = load_modified(tmpdir, "he_spdfgh_virtual_fchk_multiwfn3.7.mwfn", prune_last_mo)
+    assert mol.obasis.nbasis == 56
+    assert mol.extra["nindbasis"] == 55
+    assert mol.mo.coeffs.shape == (56, 55)
+    assert_allclose(mol.mo.coeffs, mol_full.mo.coeffs[:, :55], atol=1e-12)
+    assert_allclose(mol.mo.energies, mol_full.mo.energies[:55], atol=1e-12)
+    assert_allclose(mol.mo.occs, mol_full.mo.occs[:55], atol=1e-12)
