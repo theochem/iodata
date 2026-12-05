@@ -29,7 +29,8 @@ from numpy.testing import assert_allclose, assert_equal
 from ..api import load_one
 from ..formats.mwfn import MATRIX_HEADER_PATTERN
 from ..overlap import compute_overlap
-from ..utils import LoadError
+from ..utils import LoadError, triangle_to_dense
+from .common import check_orthonormal
 
 
 def load_helper(fn):
@@ -472,3 +473,98 @@ def test_load_mwfn_pruned_basis(tmpdir):
     assert_allclose(mol.mo.coeffs, mol_full.mo.coeffs[:, :55], atol=1e-12)
     assert_allclose(mol.mo.energies, mol_full.mo.energies[:55], atol=1e-12)
     assert_allclose(mol.mo.occs, mol_full.mo.occs[:55], atol=1e-12)
+
+
+def test_load_mwfn_matrices_full_storage(tmpdir):
+    mol = load_helper(CH3)
+
+    def to_full(match):
+        values = triangle_to_dense(np.array(match.group(2).split(), float)).ravel()
+        body = "\n".join(
+            " ".join(f"{val: .8E}" for val in values[i : i + 5])
+            for i in range(0, len(values), 5)
+        )
+        return f"{match.group(1)}0\n{body}"
+
+    def expand_matrices(text):
+        text, count = re.subn(
+            r"(\$[^,\n]+, dim=[^\n]+lower=\s*)1\n([\d\s.E+-]+?)(?=\n\s*\n|\Z)",
+            to_full,
+            text,
+        )
+        assert count == 3
+        return text
+
+    mol_full = load_modified(tmpdir, CH3, expand_matrices)
+    assert_allclose(mol_full.one_ints["olp"], mol.one_ints["olp"], atol=1e-12)
+    assert_allclose(mol_full.one_rdms["scf_ao"], mol.one_rdms["scf_ao"], atol=1e-12)
+    assert_allclose(mol_full.one_rdms["scf_spin_ao"], mol.one_rdms["scf_spin_ao"], atol=1e-12)
+
+
+def test_load_mwfn_h2o_631gs_cart():
+    mol = load_helper("h2o_631gs_cart.mwfn")
+    assert mol.natom == 3
+    assert mol.nelec == 10
+    assert mol.charge == 0.0
+    assert mol.extra["wfntype"] == 0
+    assert mol.obasis.nbasis == 19
+    assert mol.mo.coeffs.shape == (19, 19)
+    # 6-31G* shells: O (3s, 2p, 1d) followed by two H (2s each).
+    assert_equal([shell.angmoms[0] for shell in mol.obasis.shells], [0, 0, 0, 1, 1, 2, 0, 0, 0, 0])
+    assert all(shell.kinds == ["c"] for shell in mol.obasis.shells)
+    olp = mol.one_ints["olp"]
+    assert_allclose(olp, compute_overlap(mol.obasis, mol.atcoords), atol=1e-7, rtol=1e-7)
+    assert_allclose(np.einsum("ij,ij", mol.one_rdms["scf_ao"], olp), 10.0, atol=1e-6)
+    coeffs_occ = mol.mo.coeffs[:, mol.mo.occs > 0]
+    assert_allclose(2.0 * coeffs_occ @ coeffs_occ.T, mol.one_rdms["scf_ao"], atol=1e-5)
+
+
+def test_load_mwfn_he_triplet():
+    mol = load_helper("he_triplet_ccpvdz.mwfn")
+    assert mol.natom == 1
+    assert mol.nelec == 2
+    assert mol.spinpol == 2
+    assert mol.extra["wfntype"] == 1
+    assert_allclose(mol.mo.occsa, [1.0, 1.0, 0.0, 0.0, 0.0])
+    assert_allclose(mol.mo.occsb, [0.0, 0.0, 0.0, 0.0, 0.0])
+    olp = mol.one_ints["olp"]
+    assert_allclose(olp, compute_overlap(mol.obasis, mol.atcoords), atol=1e-7, rtol=1e-7)
+    dm_alpha = 0.5 * (mol.one_rdms["scf_ao"] + mol.one_rdms["scf_spin_ao"])
+    dm_beta = 0.5 * (mol.one_rdms["scf_ao"] - mol.one_rdms["scf_spin_ao"])
+    assert_allclose(np.einsum("ij,ij", dm_alpha, olp), 2.0, atol=1e-6)
+    assert_allclose(dm_beta, np.zeros((5, 5)), atol=1e-12)
+    assert_allclose(mol.one_rdms["scf_ao"], mol.one_rdms["scf_spin_ao"], atol=1e-12)
+    coeffs_alpha = mol.mo.coeffsa[:, mol.mo.occsa > 0]
+    assert_allclose(coeffs_alpha @ coeffs_alpha.T, mol.one_rdms["scf_ao"], atol=1e-5)
+
+
+def test_load_mwfn_h2_mp2_multiconfiguration():
+    mol = load_helper("h2_mp2_no_mc.mwfn")
+    assert mol.natom == 2
+    assert mol.nelec == 2
+    assert mol.extra["wfntype"] == 3
+    assert_allclose(mol.mo.occs, [1.97056, 0.02732, 0.00164, 0.00048])
+    assert "scf_ao" not in mol.one_rdms
+    assert "post_scf_ao" in mol.one_rdms
+    olp = mol.one_ints["olp"]
+    assert_allclose(olp, compute_overlap(mol.obasis, mol.atcoords), atol=1e-7, rtol=1e-7)
+    dm_from_no = mol.mo.coeffs @ np.diag(mol.mo.occs) @ mol.mo.coeffs.T
+    assert_allclose(dm_from_no, mol.one_rdms["post_scf_ao"], atol=1e-7)
+
+
+def test_load_mwfn_h2_diffuse_lindep():
+    mol = load_helper("h2_diffuse_lindep.mwfn")
+    assert mol.natom == 2
+    assert mol.nelec == 2
+    assert mol.extra["wfntype"] == 0
+    assert mol.obasis.nbasis == 24
+    assert mol.extra["nindbasis"] == 20
+    assert mol.mo.norba == 20
+    assert mol.mo.coeffs.shape == (24, 20)
+    olp = mol.one_ints["olp"]
+    assert olp.shape == (24, 24)
+    assert_allclose(olp, compute_overlap(mol.obasis, mol.atcoords), atol=1e-7, rtol=1e-7)
+    assert_allclose(np.einsum("ij,ij", mol.one_rdms["scf_ao"], olp), 2.0, atol=1e-6)
+    coeffs_occ = mol.mo.coeffs[:, mol.mo.occs > 0]
+    assert_allclose(2.0 * coeffs_occ @ coeffs_occ.T, mol.one_rdms["scf_ao"], atol=1e-7)
+    check_orthonormal(mol.mo.coeffs, olp, atol=1e-6)
