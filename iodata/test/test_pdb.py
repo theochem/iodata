@@ -26,6 +26,7 @@ import pytest
 from numpy.testing import assert_allclose, assert_equal
 
 from ..api import dump_many, dump_one, load_many, load_one
+from ..iodata import IOData
 from ..utils import LoadWarning, angstrom
 
 
@@ -229,6 +230,25 @@ def test_load_ch5plus_bonds():
     with as_file(files("iodata.test.data").joinpath("ch5plus.pdb")) as fn_pdb:
         mol = load_one(fn_pdb)
     assert_equal(mol.bonds[:, :2], [[0, 1], [0, 2], [0, 3], [0, 4], [0, 5]])
+
+
+@pytest.mark.parametrize("nneighbor", [3, 4, 5, 8])
+def test_dump_conect_groups_of_four(nneighbor, tmpdir):
+    # The first atom is bonded to all others. Its neighbors are written in groups of four,
+    # one CONECT line per group, and no CONECT line without bonded atoms.
+    atcoords = np.zeros((nneighbor + 1, 3))
+    atcoords[1:, 0] = np.arange(1, nneighbor + 1)
+    bonds = np.array([[0, iatom, 1] for iatom in range(1, nneighbor + 1)])
+    mol0 = IOData(atnums=[6] + [1] * nneighbor, atcoords=atcoords, bonds=bonds)
+    fn_tmp = os.path.join(tmpdir, "test.pdb")
+    dump_one(mol0, fn_tmp)
+    with open(fn_tmp) as f:
+        conect_lines = [line.rstrip() for line in f if line.startswith("CONECT")]
+    first_atom_lines = [line for line in conect_lines if line.startswith("CONECT    1")]
+    assert len(first_atom_lines) == (nneighbor + 3) // 4
+    assert all(len(line) > len("CONECT    1") for line in conect_lines)
+    mol1 = load_one(fn_tmp)
+    assert_equal(mol1.bonds[:, :2], bonds[:, :2])
 
 
 def test_indomethacin_dimer():
