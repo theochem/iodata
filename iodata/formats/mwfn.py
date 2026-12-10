@@ -415,18 +415,21 @@ def load_one(lit: LineIterator) -> dict:
             f"the sum of 'Naelec' and 'Nbelec' ({inp['Naelec']} + {inp['Nbelec']}).",
             lit.filename,
         )
-    if not np.isclose(mo.occsa.sum(), inp["Naelec"], rtol=0, atol=nelec_tol):
-        raise LoadError(
-            f"Number of alpha electrons in MolecularOrbitals ({mo.occsa.sum()}) "
-            f"is not equal to the 'Naelec' ({inp['Naelec']}).",
-            lit.filename,
-        )
-    if not np.isclose(mo.occsb.sum(), inp["Nbelec"], rtol=0, atol=nelec_tol):
-        raise LoadError(
-            f"Number of beta electrons in MolecularOrbitals ({mo.occsb.sum()}) "
-            f"is not equal to the 'Nbelec' ({inp['Nbelec']}).",
-            lit.filename,
-        )
+    # Spatial natural orbitals (wfntype 3) only hold the total occupation numbers, so
+    # the alpha and beta numbers of electrons cannot be recovered from an open shell.
+    if inp["Wfntype"] != 3:
+        if not np.isclose(mo.occsa.sum(), inp["Naelec"], rtol=0, atol=nelec_tol):
+            raise LoadError(
+                f"Number of alpha electrons in MolecularOrbitals ({mo.occsa.sum()}) "
+                f"is not equal to the 'Naelec' ({inp['Naelec']}).",
+                lit.filename,
+            )
+        if not np.isclose(mo.occsb.sum(), inp["Nbelec"], rtol=0, atol=nelec_tol):
+            raise LoadError(
+                f"Number of beta electrons in MolecularOrbitals ({mo.occsb.sum()}) "
+                f"is not equal to the 'Nbelec' ({inp['Nbelec']}).",
+                lit.filename,
+            )
 
     # Matrices in the same basis functions and order as the orbital coefficients
     matrices = inp["matrices"]

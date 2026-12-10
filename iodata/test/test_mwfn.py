@@ -199,6 +199,15 @@ def test_load_mwfn_fractional_occupations(tmp_path):
     assert_allclose(mol.nelec, 9, atol=1e-5)
 
 
+def test_load_mwfn_open_shell_natural_orbitals():
+    # Spatial natural orbitals of a nitrogen CI wavefunction, Naelec = 4 and Nbelec = 3.
+    with as_file(files("iodata.test.data").joinpath("n_ci_natural_orbitals_multiwfn.mwfn")) as fn:
+        mol = load_one(str(fn))
+    assert mol.mo.kind == "restricted"
+    assert_allclose(mol.mo.nelec, 7.0, rtol=0, atol=1e-5)
+    assert_allclose(mol.charge, 0.0, rtol=0, atol=1e-5)
+
+
 def test_load_mwfn_he_spdfgh_g03():
     mol = load_helper("he_spdfgh_virtual_fchk_multiwfn3.7.mwfn")
     assert_equal(mol.mo.occs.shape[0], mol.mo.coeffs.shape[1])
