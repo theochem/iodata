@@ -71,6 +71,12 @@ def test_load_dump_consistency(tmpdir):
 
     fn_tmp = os.path.join(tmpdir, "POSCAR")
     dump_one(mol0, fn_tmp)
+    with open(fn_tmp) as f:
+        poscar_lines = f.read().splitlines()
+    assert "Selective dynamics" not in poscar_lines
+    assert poscar_lines[7] == "Direct"
+    for coord_line in poscar_lines[8:11]:
+        assert len(coord_line.split()) == 3
     mol1 = load_one(fn_tmp)
 
     assert mol0.title == mol1.title
