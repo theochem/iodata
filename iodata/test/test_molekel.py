@@ -184,3 +184,18 @@ def test_load_wrong_spin_mult():
     ):
         data = load_one(fn_molekel)
     assert_allclose(data.spinpol, 3)
+
+
+@pytest.mark.slow
+def test_dump_load_pure_h_functions(tmpdir):
+    # The Molekel loader used to fail on pure H functions written by the Molekel dumper.
+    mol1 = load_one_warning("orca_cuh_cc_pvqz_pure.molden", match="ORCA")
+    assert (5, "p") in [(shell.angmoms[0], shell.kinds[0]) for shell in mol1.obasis.shells]
+    fn_tmp = os.path.join(tmpdir, "cuh.mkl")
+    dump_one(mol1, fn_tmp)
+    mol2 = load_one(fn_tmp)
+    assert [(s.angmoms, s.kinds) for s in mol2.obasis.shells] == [
+        (s.angmoms, s.kinds) for s in mol1.obasis.shells
+    ]
+    olp = compute_overlap(mol2.obasis, mol2.atcoords)
+    check_orthonormal(mol2.mo.coeffs, olp)
