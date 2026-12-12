@@ -24,7 +24,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ..docstrings import document_load_one
-from ..utils import LineIterator
+from ..utils import LineIterator, LoadError
 
 __all__ = ()
 
@@ -38,6 +38,7 @@ PATTERNS = ["*.out"]
 def load_one(lit: LineIterator) -> dict:
     """Do not edit this docstring. It will be overwritten."""
     result = {}
+    natom = None
     while True:
         try:
             line = next(lit)
@@ -50,6 +51,8 @@ def load_one(lit: LineIterator) -> dict:
         # Every Cartesian coordinates found are replaced with the old ones
         # to maintain the ones from the final SCF iteration in e.g. optimization run
         if line.startswith("CARTESIAN COORDINATES (A.U.)"):
+            if natom is None:
+                raise LoadError("Number of atoms not found before coordinates in a.u.", lit)
             result["atnums"], result["atcoords"] = _helper_geometry(lit, natom)
         # Read the energies of each SCF cycle in iodata.extra
         if line.startswith("SCF ITERATIONS"):
@@ -68,6 +71,8 @@ def load_one(lit: LineIterator) -> dict:
         if line.startswith("CARTESIAN GRADIENT"):
             atgrads = _helper_atgradients(lit)
             result["atgradient"] = atgrads
+    if not result:
+        raise LoadError("No ORCA data found in file.", lit)
     return result
 
 
