@@ -914,7 +914,7 @@ def test_dump_multiline_title(tmpdir):
         mol = load_one(fn)
     check_dump_multiline_title(mol, tmpdir, "fchk")
 
-    
+
 def test_dump_real_scalar_precision(tmpdir):
     """Test that real scalars are dumped with 22.15E precision (16 significant digits)."""
     mol1 = load_fchk_helper("2h-azirine-cc.fchk")
