@@ -745,7 +745,7 @@ def _dump_integer_scalars(name: str, val: int, f: TextIO):
 
 def _dump_real_scalars(name: str, val: float, f: TextIO):
     """Dumper for a scalar float."""
-    print(f"{name:40}   R     {float(val): 16.8E}", file=f)
+    print(f"{name:40}   R     {float(val):22.15E}", file=f)
 
 
 def _dump_integer_arrays(name: str, val: NDArray[int], f: TextIO):

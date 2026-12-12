@@ -913,3 +913,23 @@ def test_dump_multiline_title(tmpdir):
     with as_file(files("iodata.test.data").joinpath("h2o_sto3g.fchk")) as fn:
         mol = load_one(fn)
     check_dump_multiline_title(mol, tmpdir, "fchk")
+
+
+def test_dump_real_scalar_precision(tmpdir):
+    """Test that real scalars are dumped with 22.15E precision (16 significant digits)."""
+    mol1 = load_fchk_helper("2h-azirine-cc.fchk")
+    fn_tmp = os.path.join(tmpdir, "2h-azirine-cc-roundtrip.fchk")
+    dump_one(mol1, fn_tmp)
+
+    # Verify the dumped file uses Gaussian's A40,3X,A1,5X,E22.15 format
+    with open(fn_tmp, encoding="utf-8") as f:
+        lines = f.readlines()
+    energy_lines = [line for line in lines if line.startswith("Total Energy")]
+    assert len(energy_lines) == 1
+    assert energy_lines[0].rstrip("\n") == (
+        "Total Energy                               R     -1.320582094140051E+02"
+    )
+
+    # Verify round-trip energy preserves full double precision
+    mol2 = load_one(fn_tmp)
+    assert_allclose(mol2.energy, mol1.energy, rtol=1e-15, atol=1e-15)
