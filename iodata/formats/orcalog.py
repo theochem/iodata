@@ -72,7 +72,7 @@ def load_one(lit: LineIterator) -> dict:
             atgrads = _helper_atgradients(lit)
             result["atgradient"] = atgrads
     if not result:
-        raise LoadError("No ORCA data found in file.", lit)    
+        raise LoadError("No ORCA data found in file.", lit)
     return result
 
 
