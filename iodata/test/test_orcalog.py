@@ -21,10 +21,11 @@
 from importlib.resources import as_file, files
 
 import numpy as np
+import pytest
 from numpy.testing import assert_allclose, assert_equal
 
 from ..api import load_one
-from ..utils import angstrom
+from ..utils import angstrom, LoadError
 
 
 def test_load_water_number():
@@ -83,3 +84,24 @@ def test_load_gradient():
         ]
     )
     assert_allclose(mol.atgradient[:12], expected_gradients[:12], atol=1e-8)
+
+
+def test_load_non_orca_out(tmp_path):
+    """Test loading a non-ORCA .out file with fmt='orcalog' raises LoadError."""
+    out_file = tmp_path / "not_orca.out"
+    out_file.write_text("Some unrelated output without ORCA sections.\n", encoding="utf-8")
+    with pytest.raises(LoadError):
+        load_one(out_file, fmt="orcalog")
+
+
+def test_load_au_coords_without_angstroem(tmp_path):
+    """Test CARTESIAN COORDINATES (A.U.) without preceding ANGSTROEM block raises LoadError."""
+    out_file = tmp_path / "missing_angstroem.out"
+    out_file.write_text(
+        "CARTESIAN COORDINATES (A.U.)\n"
+        "  NO   LB      X           Y           Z\n"
+        "   0 O        0.0         0.0         0.0\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(LoadError):
+        load_one(out_file, fmt="orcalog")
