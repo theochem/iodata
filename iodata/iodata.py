@@ -305,6 +305,29 @@ class IOData:
             self._atcorenums = np.asarray(atcorenums, dtype=float)
 
     @property
+    def center_of_mass(self) -> NDArray[float]:
+        """Return the center of mass, computed from ``atcoords`` and ``atmasses``.
+
+        The result is a (3,) float array in the same units as ``atcoords``
+        (Bohr in IOData).
+        Masses are not derived from ``atnums``: set ``atmasses`` explicitly.
+
+        Raises
+        ------
+        ValueError
+            When ``atcoords`` or ``atmasses`` is not set,
+            or when the total mass is zero.
+        """
+        if self.atcoords is None:
+            raise ValueError("Cannot compute the center of mass: atcoords is not set.")
+        if self.atmasses is None:
+            raise ValueError("Cannot compute the center of mass: atmasses is not set.")
+        total_mass = self.atmasses.sum()
+        if total_mass == 0:
+            raise ValueError("Cannot compute the center of mass: the total mass is zero.")
+        return np.dot(self.atmasses, self.atcoords) / total_mass
+
+    @property
     def charge(self) -> float:
         """Return the net charge of the system."""
         # The internal _charge is used only if it cannot be derived.

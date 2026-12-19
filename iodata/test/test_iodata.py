@@ -341,3 +341,43 @@ def test_natom():
     assert IOData(atfrozen=[False, True, False, True]).natom == 4
     assert IOData(atmasses=[0, 0, 0, 0]).natom == 4
     assert IOData(atnums=[1, 1, 1, 1]).natom == 4
+
+
+def test_center_of_mass_weighted():
+    atcoords = np.array([[1.0, 2.0, -3.0], [4.0, -0.5, 2.5], [-2.0, 1.5, 0.5]])
+    atmasses = np.array([2.0, 3.0, 5.0])
+    mol = IOData(atcoords=atcoords, atmasses=atmasses)
+    # Hand-computed: (2 * r0 + 3 * r1 + 5 * r2) / 10
+    assert_allclose(mol.center_of_mass, [0.4, 1.0, 0.4])
+    assert mol.center_of_mass.shape == (3,)
+
+
+def test_center_of_mass_single_atom():
+    mol = IOData(atcoords=[[0.3, -1.2, 2.7]], atmasses=[12.0])
+    assert_allclose(mol.center_of_mass, [0.3, -1.2, 2.7])
+
+
+def test_center_of_mass_load_one():
+    with as_file(files("iodata.test.data").joinpath("water.xyz")) as fn_xyz:
+        mol = load_one(str(fn_xyz))
+    mol.atmasses = np.where(mol.atnums == 8, 15.999, 1.008)
+    expected = (mol.atmasses[:, None] * mol.atcoords).sum(axis=0) / mol.atmasses.sum()
+    assert_allclose(mol.center_of_mass, expected)
+
+
+def test_center_of_mass_no_atcoords():
+    mol = IOData(atmasses=[1.0, 2.0])
+    with pytest.raises(ValueError, match="atcoords"):
+        _ = mol.center_of_mass
+
+
+def test_center_of_mass_no_atmasses():
+    mol = IOData(atcoords=np.ones((2, 3)), atnums=[1, 8])
+    with pytest.raises(ValueError, match="atmasses"):
+        _ = mol.center_of_mass
+
+
+def test_center_of_mass_zero_mass():
+    mol = IOData(atcoords=np.ones((2, 3)), atmasses=[0.0, 0.0])
+    with pytest.raises(ValueError, match="total mass is zero"):
+        _ = mol.center_of_mass
