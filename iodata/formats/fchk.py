@@ -145,7 +145,7 @@ previous one, so intermediate points must be captured while the job runs.
         "moments",
     ],
     {},
-    LOAD_ONE_NOTES,
+    notes=LOAD_ONE_NOTES,
 )
 def load_one(lit: LineIterator) -> dict:
     """Do not edit this docstring. It will be overwritten."""
