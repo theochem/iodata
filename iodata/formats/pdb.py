@@ -310,9 +310,9 @@ def dump_one(f: TextIO, data: IOData):
         for iatom0, iatoms1 in enumerate(connections):
             if len(iatoms1) > 0:
                 # Write connection in groups of max 4
-                for ichunk in range(len(iatoms1) // 4 + 1):
+                for ichunk in range(0, len(iatoms1), 4):
                     other_atoms_str = "".join(
-                        f"{iatom1 + 1:5d}" for iatom1 in iatoms1[ichunk * 4 : ichunk * 4 + 4]
+                        f"{iatom1 + 1:5d}" for iatom1 in iatoms1[ichunk : ichunk + 4]
                     )
                     conect_line = f"CONECT{iatom0 + 1:5d}{other_atoms_str}"
                     print(conect_line, file=f)
