@@ -100,6 +100,9 @@ def check_load_dump_consistency(
         pytest.param("li2.mkl", "ORCA", False, marks=pytest.mark.slow),
         pytest.param("li2.molden.input", "ORCA", False, marks=pytest.mark.slow),
         ("li2_g09_nbasis_indep.fchk", None, True),
+        # pure h functions
+        ("orca_zn_cc_pvqz_pure.molden", "ORCA", False),
+        ("psi4_zn_cc_pvqz_pure.molden", "unnormalized", False),
     ],
 )
 def test_load_dump_consistency(tmpdir, path, match, allow_changes):
