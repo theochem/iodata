@@ -177,6 +177,15 @@ def test_generalized_orbitals():
         dump_one(data, "generalized.mkl")
 
 
+def test_pseudopotentials(tmpdir):
+    # A Molekel file has no core charges, so it could not be loaded again.
+    with as_file(files("iodata.test.data").joinpath("carbon_gs_pp_uncontracted.cp2k.out")) as fn:
+        data = load_one(str(fn))
+    assert data.atcorenums[0] != data.atnums[0]
+    with pytest.raises(PrepareDumpError, match="pseudopotentials"):
+        dump_one(data, os.path.join(tmpdir, "pseudo.mkl"))
+
+
 def test_load_wrong_spin_mult():
     with (
         as_file(files("iodata.test.data").joinpath("water_wrong_spinmult.mkl")) as fn_molekel,
