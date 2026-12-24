@@ -308,6 +308,13 @@ def prepare_dump(data: IOData, allow_changes: bool, filename: str) -> IOData:
         raise PrepareDumpError("The Molekel format requires an orbital basis set.", filename)
     if data.mo.kind == "generalized":
         raise PrepareDumpError("Cannot write Molekel file with generalized orbitals.", filename)
+    # The file has no core charges: the loader takes the electrons from atnums and the charge,
+    # which disagrees with the occupation numbers when there are pseudopotentials.
+    if not np.array_equal(data.atcorenums, data.atnums):
+        raise PrepareDumpError(
+            "Cannot write Molekel file with pseudopotentials (atcorenums differ from atnums).",
+            filename,
+        )
     data = prepare_unrestricted_aminusb(data, allow_changes, filename, "Molekel")
     return prepare_segmented(data, False, allow_changes, filename, "Molekel")
 
