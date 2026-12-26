@@ -94,7 +94,8 @@ def dump_one(f: TextIO, data: IOData):
     uatnums = sorted(np.unique(data.atnums))[::-1]
     print(" ".join(f"{num2sym[uatnum]:5s}" for uatnum in uatnums), file=f)
     print(" ".join(f"{(data.atnums == uatnum).sum():5d}" for uatnum in uatnums), file=f)
-    print("Selective dynamics", file=f)
+    # IOData does not store selective dynamics, and writing "Selective dynamics" with
+    # "F   F   F" flags would tell VASP to keep every atom fixed during relaxation.
     print("Direct", file=f)
 
     # Write the coordinates
@@ -103,4 +104,4 @@ def dump_one(f: TextIO, data: IOData):
         indexes = (data.atnums == uatnum).nonzero()[0]
         for index in indexes:
             row = np.dot(gvecs, data.atcoords[index])
-            print(f"  {row[0]: 21.16f} {row[1]: 21.16f} {row[2]: 21.16f}   F   F   F", file=f)
+            print(f"  {row[0]: 21.16f} {row[1]: 21.16f} {row[2]: 21.16f}", file=f)
