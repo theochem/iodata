@@ -85,3 +85,19 @@ def test_dump_multiline_title(tmpdir):
     with as_file(files("iodata.test.data").joinpath("POSCAR.water")) as fn:
         mol = load_one(fn)
     check_dump_multiline_title(mol, tmpdir, "poscar")
+
+
+def test_dump_no_selective_dynamics(tmpdir):
+    with as_file(files("iodata.test.data").joinpath("POSCAR.water")) as fn:
+        mol = load_one(fn)
+    fn_tmp = os.path.join(tmpdir, "POSCAR")
+    dump_one(mol, fn_tmp)
+    with open(fn_tmp) as f:
+        text = f.read()
+    # "F   F   F" after a coordinate tells VASP the atom is fixed, and IOData
+    # stores no selective dynamics, so the dump must not claim any.
+    assert "Selective" not in text
+    assert "F   F   F" not in text
+    mol1 = load_one(fn_tmp)
+    assert_equal(mol1.atnums, mol.atnums)
+    assert_allclose(mol1.atcoords, mol.atcoords, atol=1.0e-10)
