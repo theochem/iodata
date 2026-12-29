@@ -86,7 +86,7 @@ def check_load_dump_consistency(
         dump_one(mol1, fn_tmp, fmt="molekel")
     mol2 = load_one(fn_tmp, fmt="molekel")
     form = fn.split(".")
-    if "molden" in form or "fchk" in form:
+    if "molden" in form or "fchk" in form or "wfn" in form:
         compare_mols_diff_formats(mol1, mol2)
     else:
         compare_mols(mol1, mol2)
@@ -96,6 +96,8 @@ def check_load_dump_consistency(
     ("path", "match", "allow_changes"),
     [
         ("h2_sto3g.mkl", "ORCA", False),
+        # restricted open-shell
+        ("lih_cation_rohf.wfn", None, False),
         pytest.param("ethanol.mkl", "ORCA", False, marks=pytest.mark.slow),
         pytest.param("li2.mkl", "ORCA", False, marks=pytest.mark.slow),
         pytest.param("li2.molden.input", "ORCA", False, marks=pytest.mark.slow),
@@ -168,6 +170,21 @@ def test_load_mkl_h2_huge_threshold():
         warnings.simplefilter("error")
         # The threshold is set very high, which skip a correction for ORCA.
         load_one(str(fn_molekel), norm_threshold=1e4)
+
+
+def test_load_wrong_spin_mult_restricted(tmpdir):
+    mol1 = load_one_warning("lih_cation_rohf.wfn")
+    fn_tmp = os.path.join(tmpdir, "foo.mkl")
+    dump_one(mol1, fn_tmp)
+    with open(fn_tmp) as fh:
+        text = fh.read()
+    assert text.count("$CHAR_MULT\n  1 2\n") == 1
+    with open(fn_tmp, "w") as fh:
+        fh.write(text.replace("$CHAR_MULT\n  1 2\n", "$CHAR_MULT\n  1 4\n"))
+    with pytest.warns(LoadWarning, match="spin polarization"):
+        mol2 = load_one(fn_tmp)
+    assert mol2.mo.kind == "restricted"
+    assert_allclose(mol2.spinpol, 1)
 
 
 def test_generalized_orbitals():
