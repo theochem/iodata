@@ -229,9 +229,7 @@ def load_one(lit: LineIterator, norm_threshold: float = 1e-4) -> dict:
 
     nelec = atnums.sum() - charge
     if coeffsb is None:
-        # restricted closed-shell
-        if nelec % 2 != 0:
-            raise LoadError("Odd number of electrons found in restricted case.", lit)
+        # restricted closed-shell or open-shell
         if abs(occsa.sum() - nelec) > 1e-7:
             raise LoadError("Occupation numbers are inconsistent with number of electrons", lit)
         mo = MolecularOrbitals(
@@ -243,19 +241,7 @@ def load_one(lit: LineIterator, norm_threshold: float = 1e-4) -> dict:
                 "Beta occupation numbers not found in mkl file while beta orbitals were present.",
                 lit,
             )
-        nalpha = occsa.sum()
-        nbeta = occsb.sum()
-        if abs(spinpol - abs(nalpha - nbeta)) > 1e-7:
-            warn(
-                LoadWarning(
-                    f"The spin polarization ({spinpol}) is inconsistent with the "
-                    f"difference between alpha and beta occupation numbers ({nalpha} - {nbeta}). "
-                    "The spin polarization will be rederived from the occupation numbers.",
-                    lit,
-                ),
-                stacklevel=2,
-            )
-        if abs(nelec - (nalpha + nbeta)) > 1e-7:
+        if abs(occsa.sum() + occsb.sum() - nelec) > 1e-7:
             raise LoadError("Occupation numbers are inconsistent with number of electrons", lit)
         mo = MolecularOrbitals(
             "unrestricted",
@@ -265,6 +251,19 @@ def load_one(lit: LineIterator, norm_threshold: float = 1e-4) -> dict:
             np.concatenate((coeffsa, coeffsb), axis=1),
             np.concatenate((energiesa, energiesb), axis=0),
             irrepsa + irrepsb,
+        )
+
+    nalpha = mo.occsa.sum()
+    nbeta = mo.occsb.sum()
+    if abs(spinpol - abs(nalpha - nbeta)) > 1e-7:
+        warn(
+            LoadWarning(
+                f"The spin polarization ({spinpol}) is inconsistent with the "
+                f"difference between alpha and beta occupation numbers ({nalpha} - {nbeta}). "
+                "The spin polarization will be rederived from the occupation numbers.",
+                lit,
+            ),
+            stacklevel=2,
         )
 
     result = {
